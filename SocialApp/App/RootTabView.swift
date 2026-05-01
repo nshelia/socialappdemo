@@ -24,8 +24,14 @@ struct RootTabView: View {
                 ChatListView()
             }
 
-            Tab("Profile", systemImage: "person.crop.circle.fill", value: .profile) {
+            Tab(value: .profile, role: nil) {
                 ProfileView()
+            } label: {
+                Label {
+                    Text("Profile")
+                } icon: {
+                    ProfileTabIcon()
+                }
             }
         }
         .tint(.white)
@@ -46,6 +52,26 @@ struct RootTabView: View {
                 router.selectedTab = newTab
             }
         }
+    }
+}
+
+private struct ProfileTabIcon: View {
+    var body: some View {
+        AsyncImage(url: MockDataService.shared.currentUser.avatarURL) { phase in
+            if let image = phase.image {
+                image
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "person.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.purple)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .clipShape(Circle())
     }
 }
 

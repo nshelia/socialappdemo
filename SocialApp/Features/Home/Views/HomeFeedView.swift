@@ -36,45 +36,46 @@ private struct FeedHeaderView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("SocialApp.")
-                .font(.title2.weight(.black))
-                .frame(maxWidth: .infinity)
+            titleRow
                 .padding(.top, 4)
-                .padding(.bottom, showTabs ? 12 : 8)
+                .padding(.bottom, showTabs ? 20 : 8)
 
             if showTabs {
-                VStack(spacing: 12) {
-                    actionButtons
-                    filterRow
-                }
-                .padding(.bottom, 8)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                filterRow
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .padding(.horizontal, 16)
         .clipped()
     }
 
-    private var actionButtons: some View {
-        HStack {
-            Spacer()
+    private var titleRow: some View {
+        ZStack {
+            Text("SocialApp.")
+                .font(.title2.weight(.black))
 
-            GlassEffectContainer(spacing: 0) {
-                HStack(spacing: 0) {
-                    Button {} label: {
-                        Image(systemName: "paperplane.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 40, height: 36)
-                    }
+            HStack {
+                Spacer()
 
-                    Button {} label: {
-                        Image(systemName: "bell.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(width: 40, height: 36)
+                GlassEffectContainer(spacing: 0) {
+                    HStack(spacing: 0) {
+                        Button {} label: {
+                            Image(systemName: "paperplane.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(width: 40, height: 36)
+                        }
+
+                        Button {} label: {
+                            Image(systemName: "bell.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(width: 40, height: 36)
+                        }
                     }
+                    .foregroundStyle(.primary)
+                    .glassEffect(.regular.interactive(), in: .capsule)
                 }
-                .foregroundStyle(.primary)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .opacity(showTabs ? 1 : 0)
             }
         }
     }
