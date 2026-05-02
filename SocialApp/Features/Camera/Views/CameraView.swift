@@ -9,7 +9,7 @@ struct CameraView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            AppTheme.Colors.Camera.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 topBar
@@ -32,6 +32,7 @@ struct CameraView: View {
                     .font(.title3.weight(.medium))
                     .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Close camera")
 
             Spacer()
 
@@ -43,47 +44,50 @@ struct CameraView: View {
                     .frame(width: 44, height: 44)
             }
             .sensoryFeedback(.selection, trigger: flashEnabled)
+            .accessibilityLabel(flashEnabled ? "Flash on" : "Flash off")
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
+        .foregroundStyle(AppTheme.Colors.Camera.foreground)
+        .padding(.horizontal, AppTheme.Spacing.md)
+        .padding(.top, AppTheme.Spacing.sm)
     }
 
     private var viewfinder: some View {
-        RoundedRectangle(cornerRadius: AppTheme.cornerRadius)
-            .fill(.white.opacity(0.06))
+        RoundedRectangle(cornerRadius: AppTheme.Layout.cornerRadius)
+            .fill(AppTheme.Colors.Camera.foreground(opacity: 0.06))
             .aspectRatio(3 / 4, contentMode: .fit)
             .overlay {
                 Image(systemName: "viewfinder")
                     .font(.system(size: 56, weight: .ultraLight))
-                    .foregroundStyle(.white.opacity(0.2))
+                    .foregroundStyle(AppTheme.Colors.Camera.foreground(opacity: 0.2))
             }
             .overlay(alignment: .topLeading) {
                 pipPlaceholder
-                    .padding(12)
+                    .padding(AppTheme.Spacing.md)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+            .accessibilityLabel("Camera viewfinder")
     }
 
     private var pipPlaceholder: some View {
-        RoundedRectangle(cornerRadius: AppTheme.pipCornerRadius)
-            .fill(.white.opacity(0.08))
-            .frame(width: AppTheme.pipWidth, height: AppTheme.pipWidth * 4 / 3)
+        RoundedRectangle(cornerRadius: AppTheme.Layout.pipCornerRadius)
+            .fill(AppTheme.Colors.Camera.foreground(opacity: 0.08))
+            .frame(width: AppTheme.Layout.pipWidth, height: AppTheme.Layout.pipWidth * 4 / 3)
             .overlay(
-                RoundedRectangle(cornerRadius: AppTheme.pipCornerRadius)
-                    .stroke(.white.opacity(0.15), lineWidth: 1)
+                RoundedRectangle(cornerRadius: AppTheme.Layout.pipCornerRadius)
+                    .stroke(AppTheme.Colors.Camera.foreground(opacity: 0.15), lineWidth: 1)
             )
     }
 
     private var bottomControls: some View {
         HStack(alignment: .center) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(.white.opacity(0.1))
+            RoundedRectangle(cornerRadius: AppTheme.Spacing.sm)
+                .fill(AppTheme.Colors.Camera.foreground(opacity: 0.1))
                 .frame(width: 44, height: 44)
                 .overlay {
                     Image(systemName: "photo")
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(AppTheme.Colors.Camera.foreground(opacity: 0.5))
                 }
+                .accessibilityLabel("Photo library")
 
             Spacer()
 
@@ -98,13 +102,14 @@ struct CameraView: View {
             } label: {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.title2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(AppTheme.Colors.Camera.foreground)
                     .frame(width: 44, height: 44)
             }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: isFrontCamera)
+            .accessibilityLabel("Flip camera")
         }
-        .padding(.horizontal, 40)
-        .padding(.bottom, 32)
+        .padding(.horizontal, AppTheme.Spacing.huge)
+        .padding(.bottom, AppTheme.Spacing.xxxl)
     }
 
     private var shutterButton: some View {
@@ -113,10 +118,10 @@ struct CameraView: View {
         } label: {
             ZStack {
                 Circle()
-                    .stroke(.white, lineWidth: 4)
+                    .stroke(AppTheme.Colors.Camera.foreground, lineWidth: 4)
                     .frame(width: 72, height: 72)
                 Circle()
-                    .fill(.white)
+                    .fill(AppTheme.Colors.Camera.foreground)
                     .frame(width: 60, height: 60)
             }
         }
@@ -124,6 +129,7 @@ struct CameraView: View {
         .scaleEffect(shutterPressed ? 0.88 : 1.0)
         .animation(.snappy(duration: 0.12), value: shutterPressed)
         .sensoryFeedback(.impact(weight: .medium), trigger: shutterPressed)
+        .accessibilityLabel("Take a photo")
     }
 }
 

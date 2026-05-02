@@ -14,6 +14,7 @@ final class AppRouter {
     var selectedFeedFilter: FeedFilter = .myFriends
 
     enum FeedFilter: String, CaseIterable, Identifiable {
+        case nearby = "Nearby"
         case myFriends = "My Friends"
         case friendsOfFriends = "Friends of Friends"
 

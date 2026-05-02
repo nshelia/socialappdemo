@@ -1,9 +1,13 @@
 import Foundation
 
 extension Date {
-    var timeAgoShort: String {
+    private nonisolated(unsafe) static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: self, relativeTo: .now)
+        return formatter
+    }()
+
+    var timeAgoShort: String {
+        Self.relativeFormatter.localizedString(for: self, relativeTo: .now)
     }
 }

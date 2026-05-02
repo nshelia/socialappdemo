@@ -3,11 +3,12 @@ import SwiftUI
 struct RootTabView: View {
     @Bindable var router: AppRouter
     @State private var previousTab: AppRouter.AppTab = .home
+    @State private var permissionManager = LocationPermissionManager()
 
     var body: some View {
         TabView(selection: cameraTabBinding) {
             Tab("Home", systemImage: "house.fill", value: .home) {
-                HomeFeedView(router: router)
+                HomeFeedView(router: router, permissionManager: permissionManager)
             }
 
             Tab("Friends", systemImage: "person.2.fill", value: .friends) {
@@ -18,20 +19,15 @@ struct RootTabView: View {
                 Color.clear
             } label: {
                 Image("camera.tab")
+                    .accessibilityLabel("Take a photo")
             }
 
-            Tab("Memories", systemImage: "square.grid.2x2.fill", value: .memories) {
-                ChatListView()
+            Tab("Memories", systemImage: "photo.on.rectangle.angled", value: .memories) {
+                MemoriesView()
             }
 
-            Tab(value: .profile, role: nil) {
+            Tab("Profile", systemImage: "person.fill", value: .profile) {
                 ProfileView()
-            } label: {
-                Label {
-                    Text("Profile")
-                } icon: {
-                    ProfileTabIcon()
-                }
             }
         }
         .tint(.white)
@@ -55,25 +51,6 @@ struct RootTabView: View {
     }
 }
 
-private struct ProfileTabIcon: View {
-    var body: some View {
-        AsyncImage(url: MockDataService.shared.currentUser.avatarURL) { phase in
-            if let image = phase.image {
-                image
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.purple)
-            }
-        }
-        .frame(width: 28, height: 28)
-        .clipShape(Circle())
-    }
-}
 
 #Preview {
     RootTabView(router: AppRouter())

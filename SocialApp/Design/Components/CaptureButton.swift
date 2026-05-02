@@ -9,14 +9,14 @@ struct CaptureButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(.white)
+                    .fill(AppTheme.Colors.Camera.foreground)
                     .frame(width: 56, height: 56)
 
                 Image(systemName: "camera.fill")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(AppTheme.Colors.Camera.background)
             }
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+            .shadow(color: AppTheme.Colors.shadow, radius: 8, y: 4)
         }
         .buttonStyle(.plain)
         .scaleEffect(isPressed ? 0.9 : 1.0)
@@ -32,7 +32,7 @@ struct CaptureButton: View {
 
 #Preview {
     ZStack {
-        Color.black.ignoresSafeArea()
+        AppTheme.Colors.Camera.background.ignoresSafeArea()
         CaptureButton {}
     }
 }

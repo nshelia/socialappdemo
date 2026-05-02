@@ -3,21 +3,17 @@ import SwiftUI
 struct DiscoveryView: View {
     @State private var searchText = ""
 
-    private let posts: [Post]
+    private var posts: [Post] { MockDataService.shared.posts.sorted { $0.postedAt > $1.postedAt } }
     private let columns = [
-        GridItem(.flexible(), spacing: 2),
-        GridItem(.flexible(), spacing: 2),
-        GridItem(.flexible(), spacing: 2),
+        GridItem(.flexible(), spacing: AppTheme.Spacing.xxxs),
+        GridItem(.flexible(), spacing: AppTheme.Spacing.xxxs),
+        GridItem(.flexible(), spacing: AppTheme.Spacing.xxxs),
     ]
-
-    init() {
-        self.posts = MockDataService.shared.posts.shuffled()
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 2) {
+                LazyVGrid(columns: columns, spacing: AppTheme.Spacing.xxxs) {
                     ForEach(posts) { post in
                         gridCell(for: post)
                     }
@@ -25,12 +21,13 @@ struct DiscoveryView: View {
             }
             .navigationTitle("Discovery")
             .searchable(text: $searchText, prompt: "Search people")
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
     private func gridCell(for post: Post) -> some View {
-        AsyncImage(url: post.frontImageURL) { phase in
-            if let image = phase.image {
+        CachedAsyncImage(url: post.frontImageURL) { phase in
+            if case .success(let image) = phase {
                 image
                     .resizable()
                     .scaledToFill()
@@ -42,6 +39,7 @@ struct DiscoveryView: View {
                     .frame(minHeight: 130)
             }
         }
+        .accessibilityLabel("Post by \(post.author.displayName)")
     }
 }
 

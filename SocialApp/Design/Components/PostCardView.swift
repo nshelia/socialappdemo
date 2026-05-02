@@ -11,90 +11,95 @@ struct PostCardView: View {
             photoContainer
             PostCardFooter(post: post)
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, AppTheme.Spacing.sm)
+        .accessibilityElement(children: .contain)
     }
 
     private var photoContainer: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = width * 4 / 3
+        ZStack(alignment: .topLeading) {
+            mainImage
 
-            ZStack(alignment: .topLeading) {
-                mainImage(width: width, height: height)
+            pipImage
+                .padding(AppTheme.Spacing.md)
 
-                pipImage
-                    .padding(12)
-
-                if let location = post.location {
-                    locationBadge(location)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .padding(12)
-                }
+            if let location = post.location {
+                locationBadge(location)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(AppTheme.Spacing.md)
             }
-            .frame(width: width, height: height)
-            .clipShape(.rect(cornerRadius: AppTheme.cornerRadius))
         }
         .aspectRatio(3 / 4, contentMode: .fit)
-        .padding(.horizontal, 16)
+        .clipShape(.rect(cornerRadius: AppTheme.Layout.cornerRadius))
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+        .accessibilityLabel(photoAccessibilityLabel)
     }
 
-    private func mainImage(width: CGFloat, height: CGFloat) -> some View {
-        AsyncImage(url: showFrontCamera ? post.frontImageURL : post.backImageURL) { phase in
-            if let image = phase.image {
+    private var mainImage: some View {
+        CachedAsyncImage(url: showFrontCamera ? post.frontImageURL : post.backImageURL) { phase in
+            if case .success(let image) = phase {
                 image
                     .resizable()
                     .scaledToFill()
-                    .frame(width: width, height: height)
-                    .clipped()
             } else {
                 Rectangle()
-                    .fill(.quaternary)
-                    .frame(width: width, height: height)
+                    .fill(AppTheme.Colors.placeholder)
                     .overlay { ProgressView().tint(.secondary) }
             }
         }
     }
 
     private var pipImage: some View {
-        let pipHeight = AppTheme.pipWidth * 4 / 3
+        let pipHeight = AppTheme.Layout.pipWidth * 4 / 3
 
-        return AsyncImage(url: showFrontCamera ? post.backImageURL : post.frontImageURL) { phase in
-            if let image = phase.image {
+        return CachedAsyncImage(url: showFrontCamera ? post.backImageURL : post.frontImageURL) { phase in
+            if case .success(let image) = phase {
                 image
                     .resizable()
                     .scaledToFill()
-                    .frame(width: AppTheme.pipWidth, height: pipHeight)
+                    .frame(width: AppTheme.Layout.pipWidth, height: pipHeight)
                     .clipped()
             } else {
                 Rectangle()
-                    .fill(.tertiary)
-                    .frame(width: AppTheme.pipWidth, height: pipHeight)
+                    .fill(AppTheme.Colors.secondaryPlaceholder)
+                    .frame(width: AppTheme.Layout.pipWidth, height: pipHeight)
             }
         }
-        .clipShape(.rect(cornerRadius: AppTheme.pipCornerRadius))
+        .frame(width: AppTheme.Layout.pipWidth, height: pipHeight)
+        .clipShape(.rect(cornerRadius: AppTheme.Layout.pipCornerRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: AppTheme.pipCornerRadius)
-                .stroke(.black.opacity(0.4), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: AppTheme.Layout.pipCornerRadius)
+                .stroke(AppTheme.Colors.pipBorder, lineWidth: 1.5)
         )
-        .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+        .shadow(color: AppTheme.Colors.shadowMedium, radius: 4, y: 2)
         .onTapGesture {
             withAnimation(.snappy(duration: 0.3)) {
                 showFrontCamera.toggle()
             }
         }
+        .accessibilityLabel("Switch camera view")
+        .accessibilityAddTraits(.isButton)
     }
 
     private func locationBadge(_ location: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: AppTheme.Spacing.xxs) {
             Image(systemName: "location.fill")
-                .font(.caption2)
+                .font(AppTheme.Typography.badge)
             Text(location)
-                .font(.caption2.weight(.medium))
+                .font(AppTheme.Typography.badge)
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .foregroundStyle(AppTheme.Colors.onOverlay)
+        .padding(.horizontal, AppTheme.Spacing.sm)
+        .padding(.vertical, AppTheme.Spacing.xxs)
         .background(.ultraThinMaterial, in: Capsule())
+        .accessibilityLabel("Posted from \(location)")
+    }
+
+    private var photoAccessibilityLabel: String {
+        var label = "Photo by \(post.author.displayName)"
+        if let location = post.location {
+            label += " at \(location)"
+        }
+        return label
     }
 }
 
@@ -104,14 +109,14 @@ private struct PostCardHeader: View {
     let post: Post
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: AppTheme.Spacing.md - 2) {
             AvatarView(url: post.author.avatarURL)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.xxxs) {
                 Text(post.author.displayName)
-                    .font(.subheadline.weight(.semibold))
+                    .font(AppTheme.Typography.bodyEmphasis)
 
-                HStack(spacing: 4) {
+                HStack(spacing: AppTheme.Spacing.xxs) {
                     Text(post.postedAt.timeAgoShort)
                         .foregroundStyle(.secondary)
 
@@ -119,7 +124,7 @@ private struct PostCardHeader: View {
                         lateBadge
                     }
                 }
-                .font(.caption)
+                .font(AppTheme.Typography.caption)
             }
 
             Spacer()
@@ -127,20 +132,21 @@ private struct PostCardHeader: View {
             Button {} label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: AppTheme.Spacing.xxxl, height: AppTheme.Spacing.xxxl)
             }
+            .accessibilityLabel("More options for \(post.author.displayName)'s post")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+        .padding(.vertical, AppTheme.Spacing.sm)
     }
 
     private var lateBadge: some View {
         Text("late")
-            .font(.caption2.weight(.medium))
+            .font(AppTheme.Typography.badge)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, AppTheme.Spacing.xs)
             .padding(.vertical, 1)
-            .background(.secondary.opacity(0.12), in: Capsule())
+            .background(AppTheme.Colors.subtleFill, in: Capsule())
     }
 }
 
@@ -150,12 +156,12 @@ private struct PostCardFooter: View {
     let post: Post
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.xxs) {
             if let caption = post.caption {
                 Text(caption)
-                    .font(.subheadline)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 6)
+                    .font(AppTheme.Typography.body)
+                    .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+                    .padding(.top, AppTheme.Spacing.xs)
             }
 
             HStack {
@@ -163,12 +169,13 @@ private struct PostCardFooter: View {
                 Spacer()
                 if post.commentCount > 0 {
                     Label("\(post.commentCount)", systemImage: "bubble.right")
-                        .font(.subheadline)
+                        .font(AppTheme.Typography.body)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel("\(post.commentCount) comments")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, post.caption == nil ? 6 : 2)
+            .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+            .padding(.top, post.caption == nil ? AppTheme.Spacing.xs : AppTheme.Spacing.xxxs)
         }
     }
 
@@ -178,13 +185,16 @@ private struct PostCardFooter: View {
                 Image(systemName: "face.smiling")
                     .font(.title3)
                     .foregroundStyle(.tertiary)
+                    .accessibilityLabel("No reactions yet")
             } else {
                 ForEach(post.reactions.prefix(5)) { reaction in
                     Text(reaction.emoji)
-                        .font(.callout)
+                        .font(AppTheme.Typography.reaction)
                         .frame(width: 28, height: 28)
                         .background(.ultraThinMaterial, in: Circle())
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(post.reactions.count) reactions")
             }
         }
     }

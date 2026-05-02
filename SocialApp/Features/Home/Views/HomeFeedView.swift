@@ -2,28 +2,60 @@ import SwiftUI
 
 struct HomeFeedView: View {
     @Bindable var router: AppRouter
+    var permissionManager: LocationPermissionManager
     @State private var showTabs = true
+    @State private var showMessages = false
+    @State private var scrollPosition = ScrollPosition()
+    @State private var scrollToTopTrigger = false
 
-    private let posts = MockDataService.shared.posts
+    private var posts: [Post] { MockDataService.shared.posts }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 16) {
-                ForEach(posts) { post in
-                    PostCardView(post: post)
+        NavigationStack {
+            ZStack {
+                if router.selectedFeedFilter == .nearby {
+                    LocationFeedView(router: router, permissionManager: permissionManager, showTabs: $showTabs, scrollToTopTrigger: $scrollToTopTrigger)
+                        .safeAreaInset(edge: .top) {
+                            FeedHeaderView(router: router, showTabs: showTabs) {
+                                showMessages = true
+                            } onFilterTap: {
+                                scrollToTopTrigger.toggle()
+                            }
+                        }
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: AppTheme.Spacing.lg) {
+                            ForEach(posts) { post in
+                                PostCardView(post: post)
+                            }
+                        }
+                        .padding(.vertical, AppTheme.Spacing.sm)
+                    }
+                    .scrollPosition($scrollPosition)
+                    .scrollHidesContent(isVisible: $showTabs)
+                    .safeAreaInset(edge: .top) {
+                        FeedHeaderView(router: router, showTabs: showTabs) {
+                            showMessages = true
+                        } onFilterTap: {
+                            scrollToTopTrigger.toggle()
+                        }
+                    }
+                    .onChange(of: scrollToTopTrigger) {
+                        withAnimation(.snappy(duration: 0.3)) {
+                            scrollPosition.scrollTo(edge: .top)
+                        }
+                    }
                 }
             }
-            .padding(.vertical, 8)
-        }
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > 10
-        } action: { _, scrolledPastThreshold in
-            withAnimation(.easeInOut(duration: 0.2)) {
-                showTabs = !scrolledPastThreshold
+            .onChange(of: router.selectedFeedFilter) {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    showTabs = true
+                }
+                scrollToTopTrigger.toggle()
             }
-        }
-        .safeAreaInset(edge: .top) {
-            FeedHeaderView(router: router, showTabs: showTabs)
+            .navigationDestination(isPresented: $showMessages) {
+                MessagesListView()
+            }
         }
     }
 }
@@ -33,44 +65,54 @@ struct HomeFeedView: View {
 private struct FeedHeaderView: View {
     @Bindable var router: AppRouter
     var showTabs: Bool
+    var onMessagesTap: () -> Void
+    var onFilterTap: () -> Void
+
+    @State private var headerHeight: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
             titleRow
-                .padding(.top, 4)
-                .padding(.bottom, showTabs ? 20 : 8)
+                .padding(.top, AppTheme.Spacing.xxs)
+                .padding(.bottom, AppTheme.Spacing.xl)
 
-            if showTabs {
-                filterRow
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            filterRow
+                .padding(.bottom, AppTheme.Spacing.sm)
+                .opacity(showTabs ? 1 : 0)
+                .offset(y: showTabs ? 0 : -10)
+        }
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+        .background {
+            GeometryReader { geo in
+                Color.clear.onAppear { headerHeight = geo.size.height }
             }
         }
-        .padding(.horizontal, 16)
-        .clipped()
+        .frame(height: headerHeight > 0 ? headerHeight : nil)
     }
 
     private var titleRow: some View {
         ZStack {
             Text("SocialApp.")
-                .font(.title2.weight(.black))
+                .font(AppTheme.Typography.largeTitle)
 
             HStack {
                 Spacer()
 
                 GlassEffectContainer(spacing: 0) {
                     HStack(spacing: 0) {
-                        Button {} label: {
+                        Button(action: onMessagesTap) {
                             Image(systemName: "paperplane.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(width: 40, height: 36)
+                                .font(AppTheme.Typography.bodyEmphasis)
+                                .frame(width: AppTheme.Spacing.huge, height: 36)
                         }
+                        .accessibilityLabel("Messages")
 
                         Button {} label: {
                             Image(systemName: "bell.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(width: 40, height: 36)
+                                .font(AppTheme.Typography.bodyEmphasis)
+                                .frame(width: AppTheme.Spacing.huge, height: 36)
                         }
+                        .accessibilityLabel("Notifications")
                     }
                     .foregroundStyle(.primary)
                     .glassEffect(.regular.interactive(), in: .capsule)
@@ -81,11 +123,15 @@ private struct FeedHeaderView: View {
     }
 
     private var filterRow: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: AppTheme.Spacing.xxl) {
             ForEach(AppRouter.FeedFilter.allCases) { filter in
                 Button {
-                    withAnimation(.snappy(duration: 0.2)) {
-                        router.selectedFeedFilter = filter
+                    if router.selectedFeedFilter == filter {
+                        onFilterTap()
+                    } else {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            router.selectedFeedFilter = filter
+                        }
                     }
                 } label: {
                     Text(filter.rawValue)
@@ -97,11 +143,12 @@ private struct FeedHeaderView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(router.selectedFeedFilter == filter ? .isSelected : [])
             }
         }
     }
 }
 
 #Preview {
-    HomeFeedView(router: AppRouter())
+    HomeFeedView(router: AppRouter(), permissionManager: LocationPermissionManager())
 }

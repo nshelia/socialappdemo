@@ -1,6 +1,5 @@
 import Foundation
 
-@Observable
 @MainActor
 final class MockDataService {
     static let shared = MockDataService()

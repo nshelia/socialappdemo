@@ -5,15 +5,14 @@ struct AvatarView: View {
     var size: CGFloat = 36
 
     var body: some View {
-        AsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
+        CachedAsyncImage(url: url) { phase in
+            if case .success(let image) = phase {
                 image
                     .resizable()
                     .scaledToFill()
-            default:
+            } else {
                 Circle()
-                    .fill(.quaternary)
+                    .fill(AppTheme.Colors.placeholder)
                     .overlay {
                         Image(systemName: "person.fill")
                             .font(.system(size: size * 0.4))
@@ -23,5 +22,6 @@ struct AvatarView: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
