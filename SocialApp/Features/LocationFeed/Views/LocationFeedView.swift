@@ -29,7 +29,6 @@ struct LocationFeedView: View {
         switch viewModel.permissionStatus {
         case .notDetermined:
             StatusView(
-                icon: "location.fill",
                 title: "See Who's Nearby",
                 message: "Enable location to discover posts\nfrom people at your location",
                 actionTitle: "Enable Location"
@@ -112,9 +111,7 @@ private struct LocationFeedContentView: View {
                 locationScroller
 
                 if let location = selectedNearbyLocation {
-                    NearbyLocationCard(location: location) {
-                        selectedNearbyLocation = nil
-                    }
+                    NearbyLocationCard(location: location)
                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 } else {
                     ForEach(feed.posts) { post in
@@ -143,14 +140,27 @@ private struct LocationFeedContentView: View {
     }
 
     private var locationScroller: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: AppTheme.Spacing.sm) {
-                currentLocationChip
-                ForEach(nearbyLocations.prefix(6)) { location in
-                    nearbyLocationChip(location)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: AppTheme.Spacing.sm) {
+                    currentLocationChip
+                        .id("current")
+                    ForEach(nearbyLocations.prefix(6)) { location in
+                        nearbyLocationChip(location)
+                            .id(location.id)
+                    }
+                }
+                .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+            }
+            .onChange(of: selectedNearbyLocation) { _, newValue in
+                withAnimation(.snappy(duration: 0.3)) {
+                    if let location = newValue {
+                        proxy.scrollTo(location.id, anchor: .center)
+                    } else {
+                        proxy.scrollTo("current", anchor: .center)
+                    }
                 }
             }
-            .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
         }
     }
 
@@ -163,21 +173,14 @@ private struct LocationFeedContentView: View {
                     .font(AppTheme.Typography.bodyEmphasis)
                     .lineLimit(1)
 
-                if isAtCurrentLocation {
-                    if friendCount > 0 {
-                        HStack(spacing: AppTheme.Spacing.xxs) {
-                            Image(systemName: "person.2.fill")
-                                .font(.system(size: 9))
-                            Text("\(friendCount)")
-                                .font(AppTheme.Typography.captionEmphasis)
-                        }
+                if isAtCurrentLocation && friendCount > 0 {
+                    Text("\(friendCount) \(friendCount == 1 ? "Person" : "People")")
+                        .font(AppTheme.Typography.captionEmphasis)
                         .foregroundStyle(AppTheme.Colors.friendIndicator)
                         .padding(.horizontal, AppTheme.Spacing.sm)
                         .padding(.vertical, 2)
                         .background(AppTheme.Colors.friendIndicator.opacity(0.15), in: Capsule())
-                    }
-
-}
+                }
             }
             .padding(.horizontal, AppTheme.Spacing.md)
             .padding(.vertical, AppTheme.Spacing.sm)
@@ -211,64 +214,42 @@ private struct LocationFeedContentView: View {
 
 private struct NearbyLocationCard: View {
     let location: Location
-    let onDismiss: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                CachedAsyncImage(url: location.imageURL) { phase in
-                    if case .success(let image) = phase {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Rectangle()
-                            .fill(.quaternary)
-                            .overlay { ProgressView().tint(.secondary) }
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .aspectRatio(16/9, contentMode: .fill)
-                .clipped()
-
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(AppTheme.Spacing.sm)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .padding(AppTheme.Spacing.md)
-            }
-
-            VStack(spacing: AppTheme.Spacing.lg) {
-                VStack(spacing: AppTheme.Spacing.xs) {
-                    Text(location.name)
-                        .font(AppTheme.Typography.title)
-
-                    HStack(spacing: AppTheme.Spacing.xs) {
-                        Image(systemName: "figure.walk")
-                            .font(AppTheme.Typography.caption)
-                        Text("\(location.walkingMinutes) min away")
-                            .font(AppTheme.Typography.body)
-                    }
-                    .foregroundStyle(.secondary)
-                }
-
-                Button {
-                    openInMaps()
-                } label: {
-                    Text("Open in Maps")
-                        .font(AppTheme.Typography.bodyEmphasis)
-                        .foregroundStyle(AppTheme.Colors.onButtonPrimary)
-                        .frame(maxWidth: 220)
-                        .padding(.vertical, AppTheme.Spacing.md)
-                        .background(AppTheme.Colors.buttonPrimary, in: Capsule())
+        VStack(spacing: AppTheme.Spacing.lg) {
+            CachedAsyncImage(url: location.imageURL) { phase in
+                if case .success(let image) = phase {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Rectangle()
+                        .fill(.quaternary)
+                        .overlay { ProgressView().tint(.secondary) }
                 }
             }
-            .padding(.vertical, AppTheme.Spacing.xl)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(16/9, contentMode: .fill)
+            .clipped()
+
+            Text(location.name)
+                .font(AppTheme.Typography.title)
+
+            Text("\(location.walkingMinutes) min away")
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(.secondary)
+
+            Button {
+                openInMaps()
+            } label: {
+                Text("Open in Maps")
+                    .font(AppTheme.Typography.bodyEmphasis)
+                    .foregroundStyle(AppTheme.Colors.onButtonPrimary)
+                    .frame(maxWidth: 220)
+                    .padding(.vertical, AppTheme.Spacing.md)
+                    .background(AppTheme.Colors.buttonPrimary, in: Capsule())
+            }
         }
-        .clipShape(.rect(cornerRadius: AppTheme.Layout.cornerRadius))
         .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
     }
 
@@ -285,20 +266,20 @@ private struct NearbyLocationCard: View {
 // MARK: - Reusable Status View
 
 private struct StatusView: View {
-    let icon: String
+    var icon: String? = nil
     let title: String
     let message: String
     let actionTitle: String
     let action: () -> Void
 
     var body: some View {
-        VStack(spacing: AppTheme.Spacing.xl) {
-            Spacer()
-
-            Image(systemName: icon)
-                .font(.system(size: 44))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+        VStack(spacing: AppTheme.Spacing.lg) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 44))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
 
             VStack(spacing: AppTheme.Spacing.sm) {
                 Text(title)
@@ -314,13 +295,12 @@ private struct StatusView: View {
                 Text(actionTitle)
                     .font(AppTheme.Typography.bodyEmphasis)
                     .foregroundStyle(AppTheme.Colors.onButtonPrimary)
-                    .frame(maxWidth: 260)
+                    .frame(maxWidth: 220)
                     .padding(.vertical, AppTheme.Spacing.md)
                     .background(AppTheme.Colors.buttonPrimary, in: Capsule())
             }
-
-            Spacer()
         }
+        .padding(.vertical, AppTheme.Spacing.xl)
         .frame(maxWidth: .infinity)
     }
 }
