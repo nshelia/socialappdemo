@@ -8,25 +8,12 @@ struct Location: Identifiable, Sendable {
     let coordinate: CLLocationCoordinate2D
     let address: String
     let walkingMinutes: Int
+    let peopleCount: Int?
 }
 
 extension Location: Hashable {
     static func == (lhs: Location, rhs: Location) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
-}
-
-struct LocationUser: Identifiable, Hashable, Sendable {
-    let id: UUID
-    let user: User
-    let isFriend: Bool
-    let latestPost: Post?
-}
-
-struct LocationFeed: Identifiable, Hashable, Sendable {
-    let id: UUID
-    let location: Location
-    let users: [LocationUser]
-    let posts: [Post]
 }
 
 extension CLLocationCoordinate2D {

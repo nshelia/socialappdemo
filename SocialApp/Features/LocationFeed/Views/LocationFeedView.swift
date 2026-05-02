@@ -62,9 +62,10 @@ struct LocationFeedView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .task { await viewModel.loadFeed() }
 
-        case .loaded(let feed):
+        case .loaded(let posts):
             LocationFeedContentView(
-                feed: feed,
+                posts: posts,
+                currentLocation: viewModel.currentLocation,
                 showTabs: $showTabs,
                 scrollToTopTrigger: $scrollToTopTrigger,
                 nearbyLocations: viewModel.nearbyLocations,
@@ -98,7 +99,8 @@ struct LocationFeedView: View {
 // MARK: - Feed Content
 
 private struct LocationFeedContentView: View {
-    let feed: LocationFeed
+    let posts: [Post]
+    let currentLocation: Location?
     @Binding var showTabs: Bool
     @Binding var scrollToTopTrigger: Bool
     let nearbyLocations: [Location]
@@ -114,7 +116,7 @@ private struct LocationFeedContentView: View {
                     NearbyLocationCard(location: location)
                     .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 } else {
-                    ForEach(feed.posts) { post in
+                    ForEach(posts) { post in
                         PostCardView(post: post)
                     }
                 }
@@ -131,12 +133,8 @@ private struct LocationFeedContentView: View {
         }
     }
 
-    private var isAtCurrentLocation: Bool {
-        !feed.users.isEmpty
-    }
-
-    private var friendCount: Int {
-        feed.users.filter(\.isFriend).count
+    private var peopleCount: Int? {
+        currentLocation?.peopleCount
     }
 
     private var locationScroller: some View {
@@ -145,7 +143,7 @@ private struct LocationFeedContentView: View {
                 HStack(spacing: AppTheme.Spacing.sm) {
                     currentLocationChip
                         .id("current")
-                    ForEach(nearbyLocations.prefix(6)) { location in
+                    ForEach(nearbyLocations.filter { $0.id != currentLocation?.id }.prefix(6)) { location in
                         nearbyLocationChip(location)
                             .id(location.id)
                     }
@@ -169,12 +167,12 @@ private struct LocationFeedContentView: View {
             selectedNearbyLocation = nil
         } label: {
             HStack(spacing: AppTheme.Spacing.xs) {
-                Text(feed.location.name)
+                Text(currentLocation?.name ?? "Current Location")
                     .font(AppTheme.Typography.bodyEmphasis)
                     .lineLimit(1)
 
-                if isAtCurrentLocation && friendCount > 0 {
-                    Text("\(friendCount) \(friendCount == 1 ? "Person" : "People")")
+                if let count = peopleCount, count > 0 {
+                    Text("\(count) \(count == 1 ? "Person" : "People")")
                         .font(AppTheme.Typography.captionEmphasis)
                         .foregroundStyle(AppTheme.Colors.friendIndicator)
                         .padding(.horizontal, AppTheme.Spacing.sm)
@@ -301,7 +299,7 @@ private struct StatusView: View {
             }
         }
         .padding(.vertical, AppTheme.Spacing.xl)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

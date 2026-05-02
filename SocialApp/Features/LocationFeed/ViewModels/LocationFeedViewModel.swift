@@ -4,8 +4,9 @@ import CoreLocation
 @Observable
 @MainActor
 final class LocationFeedViewModel {
-    private(set) var feedState: LoadingState<LocationFeed> = .idle
+    private(set) var feedState: LoadingState<[Post]> = .idle
     private(set) var nearbyLocations: [Location] = []
+    private(set) var currentLocation: Location?
     var selectedNearbyLocation: Location?
 
     private let apiClient: LocationAPIClient
@@ -32,16 +33,21 @@ final class LocationFeedViewModel {
         feedState = .loading
 
         do {
-            async let feedResult = apiClient.fetchCurrentLocationFeed(coordinate: coordinate)
-            async let locationsResult = apiClient.fetchNearbyLocations(coordinate: coordinate)
+            let locations = try await apiClient.fetchNearbyLocations(coordinate: coordinate)
+            nearbyLocations = locations
+            currentLocation = locations.first
 
-            let feed = try await feedResult
-            nearbyLocations = try await locationsResult
-
-            if let feed, !feed.posts.isEmpty {
-                feedState = .loaded(feed)
-            } else {
+            guard let current = currentLocation else {
                 feedState = .empty
+                return
+            }
+
+            let posts = try await apiClient.fetchLocationPosts(locationId: current.id)
+
+            if posts.isEmpty {
+                feedState = .empty
+            } else {
+                feedState = .loaded(posts)
             }
         } catch {
             feedState = .error(LocationError(from: error))
@@ -51,6 +57,7 @@ final class LocationFeedViewModel {
     func reload() async {
         feedState = .idle
         selectedNearbyLocation = nil
+        currentLocation = nil
         await loadFeed()
     }
 }
