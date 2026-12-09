@@ -3,12 +3,12 @@ import SwiftUI
 struct RootTabView: View {
     @Bindable var router: AppRouter
     @State private var previousTab: AppRouter.AppTab = .home
-    @State private var permissionManager = LocationPermissionManager()
+    @State private var container = DependencyContainer()
 
     var body: some View {
         TabView(selection: cameraTabBinding) {
             Tab("Home", systemImage: "house.fill", value: .home) {
-                HomeFeedView(router: router, permissionManager: permissionManager)
+                HomeFeedView(router: router, container: container)
             }
 
             Tab("Friends", systemImage: "person.2.fill", value: .friends) {

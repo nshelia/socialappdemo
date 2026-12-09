@@ -3,8 +3,8 @@ import SwiftUI
 struct LocationsListView: View {
     @State private var viewModel: LocationsListViewModel
 
-    init(permissionManager: LocationPermissionManager) {
-        self._viewModel = State(initialValue: LocationsListViewModel(permissionManager: permissionManager))
+    init(container: DependencyContainer) {
+        self._viewModel = State(initialValue: LocationsListViewModel(apiClient: container.apiClient, permissionManager: container.locationManager))
     }
 
     var body: some View {
@@ -110,5 +110,5 @@ private struct LocationRow: View {
 }
 
 #Preview {
-    LocationsListView(permissionManager: LocationPermissionManager())
+    LocationsListView(container: DependencyContainer())
 }

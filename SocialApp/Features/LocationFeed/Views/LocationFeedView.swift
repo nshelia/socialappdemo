@@ -7,11 +7,15 @@ struct LocationFeedView: View {
     @Binding var scrollToTopTrigger: Bool
     @State private var viewModel: LocationFeedViewModel
 
-    init(router: AppRouter, permissionManager: LocationPermissionManager, showTabs: Binding<Bool>, scrollToTopTrigger: Binding<Bool>) {
+    init(router: AppRouter, container: DependencyContainer, showTabs: Binding<Bool>, scrollToTopTrigger: Binding<Bool>) {
         self.router = router
         self._showTabs = showTabs
         self._scrollToTopTrigger = scrollToTopTrigger
-        self._viewModel = State(initialValue: LocationFeedViewModel(permissionManager: permissionManager))
+        self._viewModel = State(initialValue: LocationFeedViewModel(
+            apiClient: container.apiClient,
+            permissionManager: container.locationManager,
+            safetyService: container.safetyService
+        ))
     }
 
     var body: some View {
@@ -64,6 +68,7 @@ struct LocationFeedView: View {
 
         case .loaded(let posts):
             LocationFeedContentView(
+                viewModel: viewModel,
                 posts: posts,
                 currentLocation: viewModel.currentLocation,
                 showTabs: $showTabs,
@@ -76,10 +81,15 @@ struct LocationFeedView: View {
             StatusView(
                 icon: "mappin.slash",
                 title: "Nothing Happening Here",
-                message: "You're not at a recognized location.\nCheck out nearby spots to visit.",
-                actionTitle: "Browse Nearby Locations"
+                message: viewModel.isMinor
+                    ? "None of your friends have posted\nat this location yet."
+                    : "No posts at this location yet.\nTry expanding to Friends of Friends.",
+                actionTitle: viewModel.isMinor ? "Check Later" : "Browse Nearby"
             ) {
-                router.selectedTab = .memories
+                if !viewModel.isMinor && viewModel.selectedTrustLevel < viewModel.maxTrustLevel {
+                    let nextLevel = TrustLevel(rawValue: viewModel.selectedTrustLevel.rawValue + 1) ?? .friendsOfFriends
+                    viewModel.selectTrustLevel(nextLevel)
+                }
             }
 
         case .error(let error):
@@ -99,6 +109,7 @@ struct LocationFeedView: View {
 // MARK: - Feed Content
 
 private struct LocationFeedContentView: View {
+    var viewModel: LocationFeedViewModel
     let posts: [Post]
     let currentLocation: Location?
     @Binding var showTabs: Bool
@@ -110,14 +121,27 @@ private struct LocationFeedContentView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: AppTheme.Spacing.lg) {
+                safetyBanner
+
+                trustLevelPicker
+
                 locationScroller
 
                 if let location = selectedNearbyLocation {
                     NearbyLocationCard(location: location)
-                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 } else {
                     ForEach(posts) { post in
-                        PostCardView(post: post)
+                        NearbyPostCardView(post: post, viewModel: viewModel)
+                            .onAppear {
+                                Task { await viewModel.loadMoreIfNeeded(currentPost: post) }
+                            }
+                    }
+
+                    if viewModel.isLoadingMore {
+                        ProgressView()
+                            .tint(.secondary)
+                            .padding()
                     }
                 }
             }
@@ -130,6 +154,73 @@ private struct LocationFeedContentView: View {
             withAnimation(.snappy(duration: 0.3)) {
                 scrollPosition.scrollTo(edge: .top)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var safetyBanner: some View {
+        if let info = viewModel.safetyInfo, viewModel.selectedTrustLevel != .friends {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Image(systemName: "shield.checkered")
+                    .foregroundStyle(.green)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Safety protections active")
+                        .font(AppTheme.Typography.captionEmphasis)
+                    Text(safetyDescription(info))
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+            }
+            .padding(AppTheme.Spacing.md)
+            .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: AppTheme.Layout.cornerRadiusSmall))
+            .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+        }
+    }
+
+    private func safetyDescription(_ info: LocationSafetyInfo) -> String {
+        var parts: [String] = []
+        if info.postsAreDelayed { parts.append(info.delayDescription) }
+        if info.locationIsFuzzy { parts.append("area-level location") }
+        return parts.joined(separator: " • ")
+    }
+
+    private var trustLevelPicker: some View {
+        HStack(spacing: AppTheme.Spacing.sm) {
+            ForEach(viewModel.availableTrustLevels) { level in
+                Button {
+                    viewModel.selectTrustLevel(level)
+                } label: {
+                    HStack(spacing: AppTheme.Spacing.xxs) {
+                        Image(systemName: iconForTrustLevel(level))
+                            .font(.caption2)
+                        Text(level.label)
+                            .font(AppTheme.Typography.captionEmphasis)
+                    }
+                    .padding(.horizontal, AppTheme.Spacing.md)
+                    .padding(.vertical, AppTheme.Spacing.xs)
+                    .background(
+                        viewModel.selectedTrustLevel == level
+                            ? AnyShapeStyle(.primary.opacity(0.1))
+                            : AnyShapeStyle(.clear),
+                        in: Capsule()
+                    )
+                    .overlay(Capsule().stroke(.primary.opacity(0.15), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+    }
+
+    private func iconForTrustLevel(_ level: TrustLevel) -> String {
+        switch level {
+        case .friends: "person.2.fill"
+        case .friendsOfFriends: "person.3.fill"
+        case .everyone: "globe"
         }
     }
 
@@ -167,17 +258,12 @@ private struct LocationFeedContentView: View {
             selectedNearbyLocation = nil
         } label: {
             HStack(spacing: AppTheme.Spacing.xs) {
-                Text(currentLocation?.name ?? "Current Location")
+                Text(currentLocation?.name ?? "Current Area")
                     .font(AppTheme.Typography.bodyEmphasis)
                     .lineLimit(1)
 
-                if let count = peopleCount, count > 0 {
-                    Text("\(count) \(count == 1 ? "Person" : "People")")
-                        .font(AppTheme.Typography.captionEmphasis)
-                        .foregroundStyle(AppTheme.Colors.friendIndicator)
-                        .padding(.horizontal, AppTheme.Spacing.sm)
-                        .padding(.vertical, 2)
-                        .background(AppTheme.Colors.friendIndicator.opacity(0.15), in: Capsule())
+                if let location = currentLocation {
+                    friendCountBadge(location)
                 }
             }
             .padding(.horizontal, AppTheme.Spacing.md)
@@ -188,6 +274,25 @@ private struct LocationFeedContentView: View {
         .buttonStyle(.plain)
     }
 
+    @ViewBuilder
+    private func friendCountBadge(_ location: Location) -> some View {
+        if location.friendCount > 0 {
+            Text("\(location.friendCount) \(location.friendCount == 1 ? "friend" : "friends")")
+                .font(AppTheme.Typography.captionEmphasis)
+                .foregroundStyle(AppTheme.Colors.friendIndicator)
+                .padding(.horizontal, AppTheme.Spacing.sm)
+                .padding(.vertical, 2)
+                .background(AppTheme.Colors.friendIndicator.opacity(0.15), in: Capsule())
+        } else if let count = location.peopleCount, count > 0 {
+            Text("\(count) \(count == 1 ? "person" : "people")")
+                .font(AppTheme.Typography.captionEmphasis)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, AppTheme.Spacing.sm)
+                .padding(.vertical, 2)
+                .background(Color.secondary.opacity(0.1), in: Capsule())
+        }
+    }
+
     private func nearbyLocationChip(_ location: Location) -> some View {
         Button {
             if selectedNearbyLocation?.id == location.id {
@@ -196,15 +301,115 @@ private struct LocationFeedContentView: View {
                 selectedNearbyLocation = location
             }
         } label: {
-            Text(location.name)
-                .font(AppTheme.Typography.body)
-                .lineLimit(1)
-                .padding(.horizontal, AppTheme.Spacing.md)
-                .padding(.vertical, AppTheme.Spacing.sm)
-                .background(selectedNearbyLocation?.id == location.id ? AnyShapeStyle(.primary.opacity(0.1)) : AnyShapeStyle(.clear), in: Capsule())
-                .overlay(Capsule().stroke(.primary.opacity(0.15), lineWidth: 1))
+            HStack(spacing: AppTheme.Spacing.xxs) {
+                Text(location.name)
+                    .font(AppTheme.Typography.body)
+                    .lineLimit(1)
+
+                if location.friendCount > 0 {
+                    Circle()
+                        .fill(AppTheme.Colors.friendIndicator)
+                        .frame(width: 6, height: 6)
+                }
+            }
+            .padding(.horizontal, AppTheme.Spacing.md)
+            .padding(.vertical, AppTheme.Spacing.sm)
+            .background(selectedNearbyLocation?.id == location.id ? AnyShapeStyle(.primary.opacity(0.1)) : AnyShapeStyle(.clear), in: Capsule())
+            .overlay(Capsule().stroke(.primary.opacity(0.15), lineWidth: 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Nearby Post Card (with safety controls)
+
+private struct NearbyPostCardView: View {
+    let post: Post
+    var viewModel: LocationFeedViewModel
+    @State private var showReportSheet = false
+    @State private var showBlockConfirmation = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            postHeader
+            PostCardView(post: post)
+            relationshipIndicator
+        }
+        .confirmationDialog("Report Post", isPresented: $showReportSheet) {
+            ForEach(ReportReason.allCases, id: \.self) { reason in
+                Button(reason.rawValue.capitalized) {
+                    Task { await viewModel.reportPost(post, reason: reason) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Block \(post.author.displayName)?", isPresented: $showBlockConfirmation) {
+            Button("Block", role: .destructive) {
+                Task { await viewModel.blockUser(post.author) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You won't see their posts in Nearby anymore.")
+        }
+    }
+
+    private var postHeader: some View {
+        HStack {
+            Spacer()
+            Menu {
+                Button(role: .destructive) {
+                    showReportSheet = true
+                } label: {
+                    Label("Report", systemImage: "exclamationmark.shield")
+                }
+
+                Button(role: .destructive) {
+                    showBlockConfirmation = true
+                } label: {
+                    Label("Block User", systemImage: "person.slash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.secondary)
+                    .frame(width: AppTheme.Spacing.xxxl, height: AppTheme.Spacing.xxxl)
+            }
+        }
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+    }
+
+    @ViewBuilder
+    private var relationshipIndicator: some View {
+        HStack(spacing: AppTheme.Spacing.xxs) {
+            switch post.relationshipToViewer {
+            case .friends:
+                Image(systemName: "person.fill.checkmark")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.Colors.friendIndicator)
+                Text("Friend")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(AppTheme.Colors.friendIndicator)
+            case .friendsOfFriends:
+                Image(systemName: "person.2")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                Text("\(post.author.mutualFriendCount) mutual \(post.author.mutualFriendCount == 1 ? "friend" : "friends")")
+                    .font(AppTheme.Typography.caption)
+                    .foregroundStyle(.orange)
+            case .everyone:
+                if post.isDelayed {
+                    Image(systemName: "clock")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text("Posted \(Int((post.delayDuration ?? 0) / 3600))h ago")
+                        .font(AppTheme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+        }
+        .padding(.horizontal, AppTheme.Spacing.screenHorizontal)
+        .padding(.top, AppTheme.Spacing.xxs)
     }
 }
 
@@ -232,6 +437,16 @@ private struct NearbyLocationCard: View {
 
             Text(location.name)
                 .font(AppTheme.Typography.title)
+
+            Text(location.area)
+                .font(AppTheme.Typography.body)
+                .foregroundStyle(.secondary)
+
+            if location.friendCount > 0 {
+                Label("\(location.friendCount) \(location.friendCount == 1 ? "friend" : "friends") nearby", systemImage: "person.2.fill")
+                    .font(AppTheme.Typography.bodyEmphasis)
+                    .foregroundStyle(AppTheme.Colors.friendIndicator)
+            }
 
             Text("\(location.walkingMinutes) min away")
                 .font(AppTheme.Typography.body)
@@ -304,5 +519,5 @@ private struct StatusView: View {
 }
 
 #Preview {
-    LocationFeedView(router: AppRouter(), permissionManager: LocationPermissionManager(), showTabs: .constant(true), scrollToTopTrigger: .constant(false))
+    LocationFeedView(router: AppRouter(), container: DependencyContainer(), showTabs: .constant(true), scrollToTopTrigger: .constant(false))
 }

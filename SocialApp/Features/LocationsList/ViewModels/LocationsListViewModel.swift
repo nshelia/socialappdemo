@@ -10,8 +10,7 @@ final class LocationsListViewModel {
     private let apiClient: LocationAPIClient
     private let permissionManager: LocationPermissionManager
 
-    init(apiClient: LocationAPIClient = MockLocationAPIClient(),
-         permissionManager: LocationPermissionManager) {
+    init(apiClient: LocationAPIClient, permissionManager: LocationPermissionManager) {
         self.apiClient = apiClient
         self.permissionManager = permissionManager
     }

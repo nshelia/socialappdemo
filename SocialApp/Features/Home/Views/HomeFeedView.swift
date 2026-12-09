@@ -2,7 +2,7 @@ import SwiftUI
 
 struct HomeFeedView: View {
     @Bindable var router: AppRouter
-    var permissionManager: LocationPermissionManager
+    var container: DependencyContainer
     @State private var showTabs = true
     @State private var showMessages = false
     @State private var scrollPosition = ScrollPosition()
@@ -14,7 +14,7 @@ struct HomeFeedView: View {
         NavigationStack {
             ZStack {
                 if router.selectedFeedFilter == .nearby {
-                    LocationFeedView(router: router, permissionManager: permissionManager, showTabs: $showTabs, scrollToTopTrigger: $scrollToTopTrigger)
+                    LocationFeedView(router: router, container: container, showTabs: $showTabs, scrollToTopTrigger: $scrollToTopTrigger)
                         .safeAreaInset(edge: .top) {
                             FeedHeaderView(router: router, showTabs: showTabs) {
                                 showMessages = true
@@ -150,5 +150,5 @@ private struct FeedHeaderView: View {
 }
 
 #Preview {
-    HomeFeedView(router: AppRouter(), permissionManager: LocationPermissionManager())
+    HomeFeedView(router: AppRouter(), container: DependencyContainer())
 }

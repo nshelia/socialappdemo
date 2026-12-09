@@ -71,6 +71,7 @@ final class MockDataService {
                 )
             }
 
+            let postedAt = Date().addingTimeInterval(-minutesAgo * 60)
             return Post(
                 id: UUID(),
                 author: friend,
@@ -78,10 +79,12 @@ final class MockDataService {
                 backImageURL: URL(string: "https://picsum.photos/seed/back\(index)/1080/1440")!,
                 caption: captions[index % captions.count],
                 location: locations[index % locations.count],
-                postedAt: Date().addingTimeInterval(-minutesAgo * 60),
+                postedAt: postedAt,
                 lateBy: index % 3 == 0 ? Double(Int.random(in: 1...6)) * 3600 : nil,
                 reactions: reactions,
-                commentCount: Int.random(in: 0...12)
+                commentCount: Int.random(in: 0...12),
+                relationshipToViewer: .friends,
+                visibleAt: postedAt
             )
         }
     }
